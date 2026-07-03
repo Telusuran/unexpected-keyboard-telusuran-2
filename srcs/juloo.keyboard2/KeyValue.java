@@ -24,6 +24,12 @@ public final class KeyValue implements Comparable<KeyValue>
     CAPS_LOCK,
     SWITCH_VOICE_TYPING,
     SWITCH_VOICE_TYPING_CHOOSER,
+    SWITCH_MEDIA,
+    SWITCH_BACK_MEDIA,
+    MEDIA_GIF_CREATE,
+    MEDIA_STICKER_BROWSE,
+    MEDIA_SEARCH_GIPHY,
+    MEDIA_SEARCH_TENOR,
   }
 
   // Must be evaluated in the reverse order of their values.
@@ -630,7 +636,9 @@ public final class KeyValue implements Comparable<KeyValue>
       case "switch_text": return eventKey("ABC", Event.SWITCH_TEXT, FLAG_SMALLER_FONT);
       case "switch_numeric": return eventKey("123+", Event.SWITCH_NUMERIC, FLAG_SMALLER_FONT);
       case "switch_emoji": return eventKey(0xE001, Event.SWITCH_EMOJI, FLAG_SMALLER_FONT);
+      case "switch_media": return eventKey("GIF", Event.SWITCH_MEDIA, FLAG_SMALLER_FONT);
       case "switch_back_emoji": return eventKey("ABC", Event.SWITCH_BACK_EMOJI, 0);
+      case "switch_back_media": return eventKey("ABC", Event.SWITCH_BACK_MEDIA, 0);
       case "switch_clipboard": return eventKey(0xE017, Event.SWITCH_CLIPBOARD, 0);
       case "switch_back_clipboard": return eventKey("ABC", Event.SWITCH_BACK_CLIPBOARD, 0);
       case "switch_forward": return eventKey(0xE013, Event.SWITCH_FORWARD, FLAG_SMALLER_FONT);

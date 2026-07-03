@@ -29,6 +29,7 @@ import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.prefs.LayoutsPreference;
 import juloo.keyboard2.suggestions.CandidatesView;
 import juloo.keyboard2.suggestions.Suggestions;
+import juloo.keyboard2.media.MediaModeManager;
 
 public class Keyboard2 extends InputMethodService
   implements SharedPreferences.OnSharedPreferenceChangeListener
@@ -37,6 +38,9 @@ public class Keyboard2 extends InputMethodService
   private ViewGroup _keyboard_container_view;
   private Keyboard2View _keyboard_layout_view;
   private CandidatesView _candidates_view;
+  private android.widget.FrameLayout _media_search_container;
+  private juloo.keyboard2.media.MediaSearchBarView _media_search_bar;
+  private boolean _isMediaSearchMode = false;
   private KeyEventHandler _keyeventhandler;
   /** If not 'null', the layout to use instead of [_config.current_layout]. */
   private KeyboardData _currentSpecialLayout;
@@ -47,6 +51,9 @@ public class Keyboard2 extends InputMethodService
   private Dictionaries _dictionaries;
   private ViewGroup _emojiPane = null;
   private ViewGroup _clipboard_pane = null;
+  private juloo.keyboard2.media.MediaModeManager _media_manager;
+  private android.view.ViewGroup _media_pane;
+
   private Handler _handler;
 
   private Config _config;
@@ -138,6 +145,9 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onDestroy() {
     super.onDestroy();
+    if (_media_manager != null) {
+        _media_manager.cleanup();
+    }
 
     _foldStateTracker.close();
   }
@@ -147,6 +157,55 @@ public class Keyboard2 extends InputMethodService
     _keyboard_container_view = (ViewGroup)inflate_view(R.layout.keyboard);
     _keyboard_layout_view = (Keyboard2View)_keyboard_container_view.findViewById(R.id.keyboard_view);
     _candidates_view = (CandidatesView)_keyboard_container_view.findViewById(R.id.candidates_view);
+    _media_search_container = (android.widget.FrameLayout)_keyboard_container_view.findViewById(R.id.media_search_container);
+  }
+
+  public boolean isMediaSearchMode() {
+      return _isMediaSearchMode;
+  }
+
+  public void enterMediaSearchMode(boolean isStickerMode) {
+      _isMediaSearchMode = true;
+      if (_media_search_bar == null) {
+          _media_search_bar = new juloo.keyboard2.media.MediaSearchBarView(this);
+          _media_search_container.addView(_media_search_bar);
+          _media_search_bar.setCloseListener(this::exitMediaSearchMode);
+          _media_search_bar.setGifSendListener((file, mimeType) -> {
+              try {
+                  android.net.Uri contentUri = androidx.core.content.FileProvider.getUriForFile(Keyboard2.this, "juloo.keyboard2.fileprovider", file);
+                  androidx.core.view.inputmethod.InputContentInfoCompat inputContentInfo = new androidx.core.view.inputmethod.InputContentInfoCompat(contentUri, new android.content.ClipDescription("GIF", new String[]{mimeType}), null);
+                  
+                  android.view.inputmethod.InputConnection ic = getCurrentInputConnection();
+                  if (ic != null) {
+                      int flags = androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION;
+                      boolean success = androidx.core.view.inputmethod.InputConnectionCompat.commitContent(ic, getCurrentInputEditorInfo(), inputContentInfo, flags, null);
+                      if (!success) {
+                          android.widget.Toast.makeText(Keyboard2.this, "Aplikasi ini tidak mendukung penyisipan GIF.", android.widget.Toast.LENGTH_SHORT).show();
+                      } else {
+                          exitMediaSearchMode();
+                      }
+                  }
+              } catch (Exception e) {
+                  android.widget.Toast.makeText(Keyboard2.this, "Gagal mengirim GIF: " + e.getMessage(), android.widget.Toast.LENGTH_SHORT).show();
+              }
+          });
+      }
+      _media_search_bar.setIsStickerMode(isStickerMode);
+      _media_search_bar.clearQuery();
+      _media_search_container.setVisibility(android.view.View.VISIBLE);
+      _candidates_view.setVisibility(android.view.View.GONE);
+      if (_media_manager != null) _media_manager.cleanup();
+      setInputView(_keyboard_container_view);
+  }
+
+  public void exitMediaSearchMode() {
+      _isMediaSearchMode = false;
+      _media_search_container.setVisibility(android.view.View.GONE);
+      refresh_candidates_view();
+  }
+
+  public juloo.keyboard2.media.MediaSearchBarView getMediaSearchBar() {
+      return _media_search_bar;
   }
 
   InputMethodManager get_imm()
@@ -210,6 +269,7 @@ public class Keyboard2 extends InputMethodService
       create_keyboard_view();
       _emojiPane = null;
       _clipboard_pane = null;
+      _media_pane = null;
       setInputView(_keyboard_container_view);
     }
     // Set keyboard background opacity
@@ -414,7 +474,50 @@ public class Keyboard2 extends InputMethodService
 
         case SWITCH_BACK_EMOJI:
         case SWITCH_BACK_CLIPBOARD:
+        case SWITCH_BACK_MEDIA:
+          if (_media_manager != null)
+            _media_manager.cleanup();
           setInputView(_keyboard_container_view);
+          break;
+
+        case SWITCH_MEDIA:
+          if (_config.media_enabled) {
+            if (_media_manager == null)
+              _media_manager = MediaModeManager.getInstance(Keyboard2.this);
+            if (_media_pane == null) {
+              _media_pane = _media_manager.createMediaPane(Keyboard2.this, _keyboard_container_view);
+              ((juloo.keyboard2.media.MediaPaneView)_media_pane).setBackListener(() -> {
+                  if (_media_manager != null) _media_manager.cleanup();
+                  setInputView(_keyboard_container_view);
+              });
+              ((juloo.keyboard2.media.MediaPaneView)_media_pane).setGifSendListener((file, mimeType) -> {
+                  try {
+                      android.net.Uri contentUri = androidx.core.content.FileProvider.getUriForFile(Keyboard2.this, "juloo.keyboard2.fileprovider", file);
+                      androidx.core.view.inputmethod.InputContentInfoCompat inputContentInfo = new androidx.core.view.inputmethod.InputContentInfoCompat(contentUri, new android.content.ClipDescription("GIF", new String[]{mimeType}), null);
+                      
+                      InputConnection ic = getCurrentInputConnection();
+                      if (ic != null) {
+                          int flags = androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION;
+                          boolean success = androidx.core.view.inputmethod.InputConnectionCompat.commitContent(ic, getCurrentInputEditorInfo(), inputContentInfo, flags, null);
+                          if (!success) {
+                              android.widget.Toast.makeText(Keyboard2.this, "Aplikasi ini tidak mendukung penyisipan GIF.", android.widget.Toast.LENGTH_SHORT).show();
+                          } else {
+                              if (_media_manager != null) _media_manager.cleanup();
+                              setInputView(_keyboard_container_view);
+                          }
+                      }
+                  } catch (Exception e) {
+                      android.widget.Toast.makeText(Keyboard2.this, "Gagal mengirim GIF: " + e.getMessage(), android.widget.Toast.LENGTH_SHORT).show();
+                  }
+              });
+            }
+            // Match the media pane height to the normal keyboard height
+            int keyboardHeight = _keyboard_container_view.getHeight();
+            if (keyboardHeight > 0) {
+                ((juloo.keyboard2.media.MediaPaneView)_media_pane).setFixedHeight(keyboardHeight);
+            }
+            setInputView(_media_pane);
+          }
           break;
 
         case CHANGE_METHOD_PICKER:
@@ -498,6 +601,21 @@ public class Keyboard2 extends InputMethodService
     public void set_suggestions(Suggestions suggestions)
     {
       _candidates_view.set_candidates(suggestions);
+    }
+
+    @Override
+    public boolean isMediaSearchMode() {
+        return Keyboard2.this.isMediaSearchMode();
+    }
+    
+    @Override
+    public void appendMediaSearchQuery(String text) {
+        if (_media_search_bar != null) _media_search_bar.appendQuery(text);
+    }
+    
+    @Override
+    public void backspaceMediaSearchQuery() {
+        if (_media_search_bar != null) _media_search_bar.backspaceQuery();
     }
   }
 

@@ -253,6 +253,10 @@ public final class KeyEventHandler
 
   void send_text(String text)
   {
+    if (_recv.isMediaSearchMode()) {
+        _recv.appendMediaSearchQuery(text);
+        return;
+    }
     InputConnection conn = _recv.getCurrentInputConnection();
     if (conn == null)
       return;
@@ -532,6 +536,10 @@ public final class KeyEventHandler
   /** Implement autocorrect when enabled in the settings. */
   void handle_space_bar()
   {
+    if (_recv.isMediaSearchMode()) {
+        _recv.appendMediaSearchQuery(" ");
+        return;
+    }
     if (_space_bar_auto_complete && _suggestions.count > 0
         && !_typedword.is_selection_not_empty()
         && _typedword.cursor_relative() == 0)
@@ -543,6 +551,10 @@ public final class KeyEventHandler
   /** Undo the last autocorrect. */
   void handle_backspace()
   {
+    if (_recv.isMediaSearchMode()) {
+        _recv.backspaceMediaSearchQuery();
+        return;
+    }
     if (_last_action == LastAction.SUGGESTION_ENTERED
         && last_replaced_word != null)
     {
@@ -564,6 +576,9 @@ public final class KeyEventHandler
     public void selection_state_changed(boolean selection_is_ongoing);
     public InputConnection getCurrentInputConnection();
     public Handler getHandler();
+    public boolean isMediaSearchMode();
+    public void appendMediaSearchQuery(String text);
+    public void backspaceMediaSearchQuery();
   }
 
   class Autocapitalisation_callback implements Autocapitalisation.Callback

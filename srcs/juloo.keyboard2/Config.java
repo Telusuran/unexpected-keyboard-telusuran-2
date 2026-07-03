@@ -76,6 +76,15 @@ public final class Config
   public int clipboard_history_duration;
   public boolean space_bar_auto_complete;
 
+  // Media features
+  public boolean media_enabled;
+  public boolean media_giphy_enabled;
+  public boolean media_tenor_enabled;
+  public String giphy_api_key;
+  public String tenor_api_key;
+  public int gif_max_frames;
+  public int gif_fps;
+
   // Dynamically set
   /** Configuration options implied by the connected editor. */
   public EditorConfig editor_config;
@@ -194,6 +203,14 @@ public final class Config
     clipboard_history_enabled = _prefs.getBoolean("clipboard_history_enabled", false);
     clipboard_history_duration = Integer.parseInt(_prefs.getString("clipboard_history_duration", "5"));
     space_bar_auto_complete = _prefs.getBoolean("space_bar_auto_complete", false);
+
+    media_enabled = _prefs.getBoolean("media_enabled", false);
+    media_giphy_enabled = _prefs.getBoolean("media_giphy_enabled", false);
+    media_tenor_enabled = _prefs.getBoolean("media_tenor_enabled", false);
+    giphy_api_key = _prefs.getString("giphy_api_key", "").trim();
+    tenor_api_key = _prefs.getString("tenor_api_key", "").trim();
+    gif_max_frames = _prefs.getInt("gif_max_frames", 15);
+    gif_fps = _prefs.getInt("gif_fps", 10);
 
     float screen_width_dp = dm.widthPixels / dm.density;
     wide_screen = screen_width_dp >= WIDE_DEVICE_THRESHOLD;

@@ -33,7 +33,7 @@ srcs/juloo.keyboard2/
 │   ├── MediaPaneView.java          # Base class for media panes
 │   ├── gif/                        # GIF creation sub-module
 │   │   ├── GifEncoder.java         # GIF encoding engine
-│   │   ├── FrameCapture.java       # Screen/frame capture utility
+│   │   ├── VideoToGifConverter.java# Video to GIF frame extractor
 │   │   ├── GifConfig.java          # GIF encoding settings
 │   │   └── GifPreviewView.java     # Preview & send interface
 │   ├── sticker/                    # Sticker management sub-module
@@ -71,7 +71,7 @@ srcs/juloo.keyboard2/
 ┌─────────────┐    ┌─────────────────┐   ┌──────────────┐
 │ GIF Creator │    │ Sticker Manager │   │ Network Client│
 │ - Encoder   │    │ - Local packs   │   │ - Giphy      │
-│ - Capture   │    │ - User imports  │   │ - Tenor      │
+│ - Video2Gif │    │ - User imports  │   │ - Tenor      │
 │ - Preview   │    │ - Grid display  │   │ - Caching    │
 └─────────────┘    └─────────────────┘   └──────────────┘
 ```
@@ -261,35 +261,21 @@ UI for previewing and sending GIFs:
 
 ---
 
-### Phase 4: Sticker Management
+### Phase 4: Data Management & Favorites
 
-#### 3.4.1 Create StickerStore.java
-**File**: `srcs/juloo.keyboard2/media/sticker/StickerStore.java`
+#### 3.4.1 Create MediaStorage.java (Implemented)
+**File**: `srcs/juloo.keyboard2/media/MediaStorage.java`
 
-```java
-public class StickerStore {
-  private Context _context;
-  private Map<String, StickerPack> _packs = new HashMap<>();
-  
-  public void loadPacks() {
-    // Load from internal storage
-    // Load from user-imported packs
-  }
-  
-  public void importPack(Uri uri) {
-    // Import sticker pack from file/URL
-  }
-  
-  public List<StickerPack> getPacks() {
-    return new ArrayList<>(_packs.values());
-  }
-}
-```
+Instead of just stickers, we built a universal `MediaStorage` that manages both Favorites and Recents (History) for both GIFs and Stickers using `SharedPreferences` and `Gson`.
+- **Lists Managed**: `KEY_FAVORITES_GIF`, `KEY_FAVORITES_STICKER`, `KEY_RECENTS_GIF`, `KEY_RECENTS_STICKER`.
+- **Search History**: Added `KEY_SEARCH_HISTORY` to store up to 5 recent search queries.
+- **Data Mutability**: Ensured JSON lists returned from Gson are explicitly wrapped in `new ArrayList<>(list)` to prevent `UnsupportedOperationException` when modifying data during touch events.
 
-#### 3.4.2 Create StickerGridView.java
-**File**: `srcs/juloo.keyboard2/media/sticker/StickerGridView.java`
+#### 3.4.2 Search History Implementation (Implemented)
+**File**: `srcs/juloo.keyboard2/media/MediaSearchBarView.java`
 
-Grid-based UI for browsing and selecting stickers.
+- **IME Conflict Resolution**: We discovered that using `AutoCompleteTextView` inside a keyboard (`InputMethodService`) causes severe focus and IME looping conflicts. 
+- **Button-based History**: To solve this, we implemented a custom search history UI that injects history items as a list of `Button`s directly into the search results container when the query is empty.
 
 ---
 
@@ -352,56 +338,21 @@ Handles image downloading with caching:
 
 ---
 
-### Phase 6: UI Layouts
+### Phase 6: UI Layouts & Interaction
 
-#### 3.6.1 Create Media Pane Layout
+#### 3.6.1 Create Media Pane Layout (Implemented & Modified)
 **File**: `res/layout/media_pane.xml`
 
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<TabHost xmlns:android="http://schemas.android.com/apk/res/android"
-  android:id="@+id/media_tab_host"
-  android:layout_width="fill_parent"
-  android:layout_height="wrap_content">
-  
-  <LinearLayout android:orientation="vertical">
-    <TabWidget android:id="@android:id/tabs"
-      android:layout_width="fill_parent"
-      android:layout_height="wrap_content"/>
-    
-    <FrameLayout android:id="@android:id/tabcontent"
-      android:layout_width="fill_parent"
-      android:layout_height="@dimen/media_pane_height">
-      
-      <!-- GIF Creation Tab -->
-      <LinearLayout android:id="@+id/tab_gif"
-        android:orientation="vertical">
-        <juloo.keyboard2.media.gif.GifPreviewView
-          android:id="@+id/gif_preview"
-          android:layout_width="fill_parent"
-          android:layout_height="0dp"
-          android:layout_weight="1"/>
-        <Button android:id="@+id/btn_record"
-          android:text="Record"/>
-      </LinearLayout>
-      
-      <!-- Stickers Tab -->
-      <juloo.keyboard2.media.sticker.StickerGridView
-        android:id="@+id/sticker_grid"
-        android:layout_width="fill_parent"
-        android:layout_height="fill_parent"/>
-      
-      <!-- Giphy Search Tab (if enabled) -->
-      <LinearLayout android:id="@+id/tab_giphy"
-        android:orientation="vertical">
-        <SearchView android:id="@+id/giphy_search"/>
-        <GridView android:id="@+id/giphy_results"/>
-      </LinearLayout>
-      
-    </FrameLayout>
-  </LinearLayout>
-</TabHost>
-```
+We simplified the layout from the original design to better fit the keyboard form factor:
+- **Removed Tabs**: Switched to a single `FrameLayout` containing the `GridView`.
+- **Header Navigation**: Instead of `TabHost`, we use a top header with `Back` and `Search` buttons, and a category `Spinner` ("Favorit", "Terakhir Digunakan", "Semua", "Reaksi", etc.).
+- **Mode Toggle**: Added toggle buttons for GIF and Sticker modes directly in the layout.
+- **Search Bar**: Extracted to `MediaSearchBarView` to manage focus, keyboard state, and search history efficiently without overlapping the main grid.
+
+#### 3.6.2 GridView Touch Event Fixes (Implemented)
+During development, we encountered two significant framework quirks with `AbsListView`/`GridView`:
+1. **Touch Conflict during `notifyDataSetChanged`**: Using `post()` is sometimes necessary to defer data changes (like deleting a favorite) until the user's finger has fully released the long press.
+2. **Infinite Layout Loops**: When displaying small local lists (like Favorites or Recents), the `onScroll` listener's "load more" logic would trigger repeatedly. We fixed this by specifically disabling pagination (`!_isLoading`) for `"favorites"` and `"recents"` categories, preventing the UI from locking up and swallowing touch events.
 
 #### 3.6.2 Add Dimensions
 **File**: `res/values/dimens.xml`
@@ -639,7 +590,7 @@ Users download only what they need.
 - [ ] `srcs/juloo.keyboard2/media/MediaModeManager.java`
 - [ ] `srcs/juloo.keyboard2/media/MediaPaneView.java`
 - [ ] `srcs/juloo.keyboard2/media/gif/GifEncoder.java`
-- [ ] `srcs/juloo.keyboard2/media/gif/FrameCapture.java`
+- [ ] `srcs/juloo.keyboard2/media/gif/VideoToGifConverter.java`
 - [ ] `srcs/juloo.keyboard2/media/gif/GifConfig.java`
 - [ ] `srcs/juloo.keyboard2/media/gif/GifPreviewView.java`
 - [ ] `srcs/juloo.keyboard2/media/sticker/StickerPack.java`

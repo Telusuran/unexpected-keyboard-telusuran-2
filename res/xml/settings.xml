@@ -66,4 +66,19 @@
   <PreferenceCategory android:title="@string/pref_category_clipboard">
     <ListPreference android:key="clipboard_history_duration" android:title="@string/pref_clipboard_history_duration" android:summary="%s" android:defaultValue="5" android:entries="@array/pref_clipboard_duration_entries" android:entryValues="@array/pref_clipboard_duration_values"/>
   </PreferenceCategory>
+  <PreferenceCategory android:title="Media Features">
+    <CheckBoxPreference android:key="media_enabled" android:title="Enable Media Features" android:summary="GIF creation, stickers, and online search" android:defaultValue="false"/>
+    <PreferenceScreen android:title="Media Settings" android:dependency="media_enabled">
+      <PreferenceCategory android:title="GIF Settings">
+        <juloo.keyboard2.prefs.IntSlideBarPreference android:key="gif_max_frames" android:title="Max Frames" android:summary="%s" android:defaultValue="15" min="5" max="30"/>
+        <juloo.keyboard2.prefs.IntSlideBarPreference android:key="gif_fps" android:title="FPS" android:summary="%s" android:defaultValue="10" min="5" max="15"/>
+      </PreferenceCategory>
+      <PreferenceCategory android:title="Online Services">
+        <CheckBoxPreference android:key="media_giphy_enabled" android:title="Enable Giphy" android:defaultValue="false"/>
+        <EditTextPreference android:key="giphy_api_key" android:title="Giphy API Key" android:dependency="media_giphy_enabled"/>
+        <CheckBoxPreference android:key="media_tenor_enabled" android:title="Enable Tenor" android:defaultValue="false"/>
+        <EditTextPreference android:key="tenor_api_key" android:title="Tenor API Key" android:dependency="media_tenor_enabled"/>
+      </PreferenceCategory>
+    </PreferenceScreen>
+  </PreferenceCategory>
 </PreferenceScreen>
