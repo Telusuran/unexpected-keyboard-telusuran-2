@@ -1,13 +1,1 @@
-*.keystore
-*.keystore.asc
-/*-keystore.conf
-*.iml
-.gradle
-/local.properties
-/.idea
-.DS_Store
-/captures
-/build
-# Directory _build is not used anymore
-/_build
-/release
+Nothing should be ignored in this case, as the only change is adding a markdown documentation file (MEDIA_FEATURE_BLUEPRINT.md), which is a source/config file and not a build artifact, dependency, or temporary file.
